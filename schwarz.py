@@ -63,6 +63,14 @@ APPS = [
     "backup",
 ]
 
+# Light images without an "-inverted" twin that sit behind text which is
+# white now: written as darker copies into the theme (same name, same path),
+# which then wins over blanco's. Factor scales every RGB channel.
+DARKEN = [
+    ("messaging-ui", "meegotouch-messaging-conversation-bubble-outgoing%d-%s" % (n, st), 0.22)
+    for n in (1, 2, 3) for st in ("normal", "pressed")
+]
+
 # Global colour constants and what they become.
 CONST_MAP = {
     "$COLOR_FOREGROUND": WHITE,
@@ -258,6 +266,37 @@ def css_files(styledir):
     return out
 
 
+def darken_images(out):
+    """Darker copies of the DARKEN images (needs PySide, as on the N9)."""
+    try:
+        from PySide.QtGui import QImage, qRgba, qRed, qGreen, qBlue, qAlpha
+    except ImportError:
+        print("PySide missing: own message bubbles stay light")
+        return
+    done = 0
+    for sub, name, factor in DARKEN:
+        src = None
+        for level in reversed(CHAIN):
+            p = os.path.join(THEMES, level, "meegotouch", "images", sub, name + ".png")
+            if os.path.exists(p):
+                src = p
+                break
+        if not src:
+            continue
+        im = QImage(src).convertToFormat(QImage.Format_ARGB32)
+        for y in range(im.height()):
+            for x in range(im.width()):
+                c = im.pixel(x, y)
+                im.setPixel(x, y, qRgba(int(qRed(c) * factor), int(qGreen(c) * factor),
+                                        int(qBlue(c) * factor), qAlpha(c)))
+        target = os.path.join(out, "meegotouch", "images", sub)
+        if not os.path.isdir(target):
+            os.makedirs(target)
+        im.save(os.path.join(target, name + ".png"))
+        done += 1
+    print("darkened images: %d" % done)
+
+
 def block(sel, decls):
     body = "".join("    %s: %s;\n" % (k, v) for k, v in decls)
     return "%s {\n%s}\n" % (sel, body)
@@ -288,6 +327,8 @@ def main():
               "Encoding=UTF-8\n\n[X-MeeGoTouch-Metatheme]\nX-Inherits=blanco\n"
               "X-Icon=\"icon-l-meegotouchtheme-blanco\"\nX-Visible=true\n")
     idx.close()
+
+    darken_images(out)
 
     for app in APPS:
         own = []

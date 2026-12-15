@@ -28,6 +28,9 @@ background image, with
 * file-local `@const` values (e.g. the calendar's grey shades) are resolved
   first, then mapped the same way
 
+* light images without such a twin that sit behind now-white text (your own
+  message bubbles) are written as darker copies with PySide (RGB x 0.22)
+
 Coloured accents, warnings and links stay as they are.
 
 ## Install
