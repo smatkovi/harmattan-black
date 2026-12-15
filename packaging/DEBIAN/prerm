@@ -1,0 +1,10 @@
+#!/bin/sh
+# Go back to blanco before the theme disappears.
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+    for u in user; do
+        cur=$(su $u -c "gconftool-2 -g /meegotouch/theme/name" 2>/dev/null)
+        [ "$cur" = blanco-schwarz ] && su $u -c "gconftool-2 -s /meegotouch/theme/name -t string blanco" || true
+    done
+    rm -rf /usr/share/themes/blanco-schwarz
+fi
+exit 0

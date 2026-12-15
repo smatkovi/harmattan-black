@@ -1,0 +1,13 @@
+Package: harmattan-black
+Version: 1.2
+Architecture: all
+Maintainer: Sebastian Matkovich <smatkovi@users.noreply.github.com>
+Depends: python (>= 2.6), meegotouchtheme
+Section: user/other
+Priority: optional
+Description: Black background and white text for Nokia's own apps
+ Builds the theme "Blanco schwarz" on the phone from the installed blanco
+ stylesheets: Nokia's MeeGo Touch apps (Calendar, Phone, Clock, Contacts,
+ Settings, Mail, Messaging, Notes, Calculator ...) get a #000000 background,
+ #ffffff text and secondary text also white. Third-party and QML apps keep
+ their look. Pick it in Settings > Look and feel > Theme.
