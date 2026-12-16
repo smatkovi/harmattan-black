@@ -71,6 +71,15 @@ DARKEN = [
     for n in (1, 2, 3) for st in ("normal", "pressed")
 ]
 
+# Image folders that only Nokia's apps use. Grey images in them are inverted
+# (light areas -> dark, dark lines and glyphs -> light) when they have no
+# "-inverted" twin: the calendar's month grid and week view, headers, the
+# clock and calculator graphics ... Coloured images stay as they are.
+INVERT_DIRS = [
+    "accounts-ui", "calc", "calendar", "clock", "contacts", "fenix",
+    "messaging-ui", "notes", "search", "synchronization-ui",
+]
+
 # Global colour constants and what they become.
 CONST_MAP = {
     "$COLOR_FOREGROUND": WHITE,
@@ -219,7 +228,12 @@ def convert(sel, decls, consts, images, local=None):
         return []
     changed = []
     for prop, value in decls:
-        new = resolve(value, local or {})
+        # file-local constants resolved first, but a rule is only taken over
+        # when a colour or an image really changes: sizes and margins stay
+        # with the libraries (1.3 copied hundreds of them, and Contacts and
+        # Phone no longer opened)
+        value = resolve(value, local or {})
+        new = value
         for c, rep in CONST_MAP.items():
             if re.search(re.escape(c) + r"(?![A-Z_])", new):
                 new = re.sub(re.escape(c) + r"(?![A-Z_])", rep, new)
@@ -297,6 +311,63 @@ def darken_images(out):
     print("darkened images: %d" % done)
 
 
+def invert_grey_images(out, images, darkened):
+    """Inverted copies of the grey images in INVERT_DIRS (PySide)."""
+    try:
+        from PySide.QtGui import QImage, qRed, qGreen, qBlue, qAlpha
+    except ImportError:
+        print("PySide missing: app images stay light")
+        return
+    done = 0
+    for d in INVERT_DIRS:
+        for level in CHAIN:                       # blanco last, it wins
+            top = os.path.join(THEMES, level, "meegotouch", "images", d)
+            if not os.path.isdir(top):
+                continue
+            for root, dirs, files in os.walk(top):
+                for f in files:
+                    name, ext = os.path.splitext(f)
+                    if ext != ".png" or "inverted" in name or "mask" in name or name in darkened:
+                        continue
+                    if inverted_twin(name, images):
+                        continue                  # the CSS swaps to the twin
+                    im = QImage(os.path.join(root, f))
+                    if im.isNull():
+                        continue
+                    im = im.convertToFormat(QImage.Format_ARGB32)
+                    w, h = im.width(), im.height()
+                    step = max(1, int((w * h / 2000.0) ** 0.5))
+                    n = opaque = 0
+                    lum_sum = sat_sum = 0.0
+                    for y in range(0, h, step):
+                        for x in range(0, w, step):
+                            c = im.pixel(x, y)
+                            n += 1
+                            if qAlpha(c) < 128:
+                                continue
+                            opaque += 1
+                            r, g, b = qRed(c), qGreen(c), qBlue(c)
+                            lum_sum += (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+                            sat_sum += (max(r, g, b) - min(r, g, b)) / 255.0
+                    if not opaque:
+                        continue
+                    lum = lum_sum / opaque
+                    sat = sat_sum / opaque
+                    cover = opaque / float(n)
+                    light_area = lum > 0.5
+                    dark_glyph = lum < 0.35 and cover < 0.5
+                    if sat > 0.08 or not (light_area or dark_glyph):
+                        continue
+                    im.invertPixels(QImage.InvertRgb)
+                    rel = os.path.relpath(root, os.path.join(THEMES, level, "meegotouch", "images"))
+                    target = os.path.join(out, "meegotouch", "images", rel)
+                    if not os.path.isdir(target):
+                        os.makedirs(target)
+                    im.save(os.path.join(target, f))
+                    done += 1
+    print("inverted images: %d" % done)
+
+
 def block(sel, decls):
     body = "".join("    %s: %s;\n" % (k, v) for k, v in decls)
     return "%s {\n%s}\n" % (sel, body)
@@ -329,6 +400,7 @@ def main():
     idx.close()
 
     darken_images(out)
+    invert_grey_images(out, images, set(n for _, n, _ in DARKEN))
 
     for app in APPS:
         own = []

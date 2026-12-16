@@ -1,5 +1,5 @@
 Package: harmattan-black
-Version: 1.3
+Version: 1.5
 Architecture: all
 Maintainer: Sebastian Matkovich <smatkovi@users.noreply.github.com>
 Depends: python (>= 2.6), meegotouchtheme
