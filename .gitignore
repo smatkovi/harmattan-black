@@ -1,2 +1,3 @@
 build/
 packaging/opt/harmattan-black/schwarz.py
+__pycache__/
